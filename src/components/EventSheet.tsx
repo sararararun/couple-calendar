@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import { addHours, setHours, startOfDay } from 'date-fns'
+import { addHours, addMinutes, format, setHours, startOfDay } from 'date-fns'
 import { supabase } from '../lib/supabase'
-import { toLocalInput } from '../lib/time'
 import type { CalEvent, Kind, Profile } from '../types'
 import { KIND_LABEL } from '../types'
 
@@ -16,12 +15,23 @@ interface Props {
 }
 
 const REMINDERS = [
-  { v: '', label: 'No reminder' },
+  { v: '', label: 'None' },
   { v: '0', label: 'At start' },
-  { v: '15', label: '15 min before' },
-  { v: '60', label: '1 hour before' },
-  { v: '1440', label: '1 day before' },
+  { v: '15', label: '15 min' },
+  { v: '60', label: '1 hour' },
+  { v: '1440', label: '1 day' },
 ]
+
+const DURATIONS = [
+  { m: 30, label: '30m' },
+  { m: 60, label: '1h' },
+  { m: 120, label: '2h' },
+  { m: 180, label: '3h' },
+]
+
+const ymd = (d: Date) => format(d, 'yyyy-MM-dd')
+const hm = (d: Date) => format(d, 'HH:mm')
+const at = (date: string, time: string) => new Date(`${date}T${time}`)
 
 export default function EventSheet({ me, day, start, event, canEdit, onClose, onSaved }: Props) {
   const defaultStart = start ?? setHours(startOfDay(day), 18)
@@ -29,8 +39,12 @@ export default function EventSheet({ me, day, start, event, canEdit, onClose, on
   const [kind, setKind] = useState<Kind>(event?.kind ?? 'activity')
   const [together, setTogether] = useState(event?.together ?? true)
   const [allDay, setAllDay] = useState(event?.all_day ?? false)
-  const [startsAt, setStartsAt] = useState(toLocalInput(event ? new Date(event.starts_at) : defaultStart))
-  const [endsAt, setEndsAt] = useState(toLocalInput(event ? new Date(event.ends_at) : addHours(defaultStart, 1)))
+  const initStart = event ? new Date(event.starts_at) : defaultStart
+  const initEnd = event ? new Date(event.ends_at) : addHours(defaultStart, 1)
+  const [date, setDate] = useState(ymd(initStart))
+  const [endDate, setEndDate] = useState(ymd(initEnd))
+  const [startTime, setStartTime] = useState(hm(initStart))
+  const [endTime, setEndTime] = useState(hm(initEnd))
   const [location, setLocation] = useState(event?.location ?? '')
   const [notes, setNotes] = useState(event?.notes ?? '')
   const [remind, setRemind] = useState(event?.remind_minutes != null ? String(event.remind_minutes) : '60')
@@ -45,13 +59,16 @@ export default function EventSheet({ me, day, start, event, canEdit, onClose, on
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
-    let s = new Date(startsAt)
-    let en = new Date(endsAt)
+    let s: Date
+    let en: Date
     if (allDay) {
-      s = startOfDay(s)
-      en = new Date(startOfDay(en).getTime() + 86399e3)
+      s = startOfDay(at(date, '00:00'))
+      en = new Date(startOfDay(at(endDate < date ? date : endDate, '00:00')).getTime() + 86399e3)
+    } else {
+      s = at(date, startTime)
+      en = at(date, endTime)
+      if (en <= s) en = new Date(en.getTime() + 86400e3) // ends after midnight
     }
-    if (en < s) return setError('End must be after start')
     setBusy(true)
     const row = {
       title: title.trim(),
@@ -81,8 +98,16 @@ export default function EventSheet({ me, day, start, event, canEdit, onClose, on
     else onSaved()
   }
 
+  function changeStart(t: string) {
+    const mins = (at(date, endTime).getTime() - at(date, startTime).getTime()) / 60e3
+    setStartTime(t)
+    if (t) setEndTime(hm(addMinutes(at(date, t), mins > 0 ? mins : 60)))
+  }
+
+  const durationNow = (at(date, endTime).getTime() - at(date, startTime).getTime()) / 60e3
+
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
+    <div className="sheet-backdrop">
       <form className="sheet" onClick={(e) => e.stopPropagation()} onSubmit={save}>
         <div className="sheet-head">
           <button type="button" className="link" onClick={onClose}>Cancel</button>
@@ -108,27 +133,49 @@ export default function EventSheet({ me, day, start, event, canEdit, onClose, on
             <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} />
           </label>
           <label className="row">
-            <span>Starts</span>
-            {allDay
-              ? <input type="date" value={startsAt.slice(0, 10)} onChange={(e) => setStartsAt(e.target.value + 'T00:00')} />
-              : <input type="datetime-local" value={startsAt} onChange={(e) => {
-                  const diff = new Date(endsAt).getTime() - new Date(startsAt).getTime()
-                  setStartsAt(e.target.value)
-                  setEndsAt(toLocalInput(new Date(new Date(e.target.value).getTime() + Math.max(diff, 0))))
-                }} />}
+            <span>{allDay ? 'From' : 'Date'}</span>
+            <input type="date" value={date} required onChange={(e) => {
+              const shift = at(endDate, '00:00').getTime() - at(date, '00:00').getTime()
+              setDate(e.target.value)
+              if (e.target.value) setEndDate(ymd(new Date(at(e.target.value, '00:00').getTime() + Math.max(shift, 0))))
+            }} />
           </label>
-          <label className="row">
-            <span>Ends</span>
-            {allDay
-              ? <input type="date" value={endsAt.slice(0, 10)} onChange={(e) => setEndsAt(e.target.value + 'T00:00')} />
-              : <input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />}
-          </label>
-          <label className="row">
-            <span>Remind</span>
-            <select value={remind} onChange={(e) => setRemind(e.target.value)}>
-              {REMINDERS.map((r) => <option key={r.v} value={r.v}>{r.label}</option>)}
-            </select>
-          </label>
+          {allDay ? (
+            <label className="row">
+              <span>To</span>
+              <input type="date" value={endDate} min={date} required onChange={(e) => setEndDate(e.target.value)} />
+            </label>
+          ) : (
+            <>
+              <div className="time-pair">
+                <label>
+                  <span className="muted small">Start</span>
+                  <input type="time" value={startTime} required onChange={(e) => changeStart(e.target.value)} />
+                </label>
+                <span className="time-arrow">to</span>
+                <label>
+                  <span className="muted small">End</span>
+                  <input type="time" value={endTime} required onChange={(e) => setEndTime(e.target.value)} />
+                </label>
+              </div>
+              <div className="pills">
+                {DURATIONS.map((d) => (
+                  <button type="button" key={d.m} className={durationNow === d.m ? 'on' : ''}
+                    onClick={() => setEndTime(hm(addMinutes(at(date, startTime), d.m)))}>
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          <div className="stack">
+            <span className="muted small">Remind me</span>
+            <div className="pills">
+              {REMINDERS.map((r) => (
+                <button type="button" key={r.v} className={remind === r.v ? 'on' : ''} onClick={() => setRemind(r.v)}>{r.label}</button>
+              ))}
+            </div>
+          </div>
           <input placeholder="Location" value={location} onChange={(e) => setLocation(e.target.value)} />
           <textarea placeholder="Notes" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </fieldset>
