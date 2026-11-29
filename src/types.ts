@@ -7,6 +7,7 @@ export interface Profile {
   display_name: string
   color: string
   couple_id: string | null
+  presets?: import('./lib/presets').Preset[]
 }
 
 export interface CalEvent {

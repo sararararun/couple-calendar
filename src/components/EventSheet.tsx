@@ -3,6 +3,7 @@ import { addHours, addMinutes, format, setHours, startOfDay } from 'date-fns'
 import { supabase } from '../lib/supabase'
 import type { CalEvent, Kind, Profile } from '../types'
 import { DUTY_ICON, DUTY_LABEL, airports, type DutyType } from '../lib/roster'
+import { MAX_PRESETS, type Preset } from '../lib/presets'
 import { KIND_LABEL } from '../types'
 
 interface Props {
@@ -15,6 +16,7 @@ interface Props {
   canEdit: boolean
   onClose: () => void
   onSaved: () => void
+  onPresetSaved?: () => void
 }
 
 const REMINDERS = [
@@ -39,7 +41,7 @@ const ymd = (d: Date) => format(d, 'yyyy-MM-dd')
 const hm = (d: Date) => format(d, 'HH:mm')
 const at = (date: string, time: string) => new Date(`${date}T${time}`)
 
-export default function EventSheet({ me, partner, ownerName, day, start, event, canEdit, onClose, onSaved }: Props) {
+export default function EventSheet({ me, partner, ownerName, day, start, event, canEdit, onClose, onSaved, onPresetSaved }: Props) {
   const defaultStart = start ?? setHours(startOfDay(day), 18)
   const [title, setTitle] = useState(event?.title ?? '')
   const [kind, setKind] = useState<Kind>(event?.kind ?? 'activity')
@@ -55,6 +57,8 @@ export default function EventSheet({ me, partner, ownerName, day, start, event, 
   const [notes, setNotes] = useState(event?.notes ?? '')
   const [remind, setRemind] = useState(event?.remind_minutes != null ? String(event.remind_minutes) : '')
   const [duty, setDuty] = useState<DutyType | null>(event?.duty_type ?? null)
+  const [asPreset, setAsPreset] = useState(false)
+  const presetCount = me.presets?.length ?? 0
   const [pickup, setPickup] = useState(event?.pickup ?? false)
   const [pickupMinutes, setPickupMinutes] = useState<30 | 60>(event?.pickup_minutes ?? 60)
   const isOwner = !event || event.owner_id === me.id
@@ -109,6 +113,18 @@ export default function EventSheet({ me, partner, ownerName, day, start, event, 
     const { error } = event
       ? await supabase.from('events').update(row).eq('id', event.id)
       : await supabase.from('events').insert({ ...row, couple_id: me.couple_id, owner_id: me.id })
+    if (!error && asPreset && !allDay) {
+      const preset: Preset = { id: crypto.randomUUID(), title: title.trim(), duty_type: duty, kind, start: startTime, end: endTime }
+      const { error: pErr } = await supabase
+        .from('profiles')
+        .update({ presets: [...(me.presets ?? []), preset].slice(-MAX_PRESETS) })
+        .eq('id', me.id)
+      if (pErr) {
+        setBusy(false)
+        return setError(`Saved the event, but not the quick add: ${pErr.message}`)
+      }
+      onPresetSaved?.()
+    }
     setBusy(false)
     if (error) setError(error.message)
     else onSaved()
@@ -248,6 +264,15 @@ export default function EventSheet({ me, partner, ownerName, day, start, event, 
               ))}
             </div>
           </div>
+          {!event && !allDay && (
+            <label className="row row-sub">
+              <span>
+                ☆ Save as quick add
+                <small className="muted">{presetCount >= MAX_PRESETS ? `Replaces your oldest (max ${MAX_PRESETS})` : 'One tap to add this again on any day'}</small>
+              </span>
+              <input type="checkbox" checked={asPreset} onChange={(e) => setAsPreset(e.target.checked)} />
+            </label>
+          )}
           <input placeholder="Location" value={location} onChange={(e) => setLocation(e.target.value)} />
           <textarea placeholder="Notes" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </fieldset>

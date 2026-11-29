@@ -26,6 +26,15 @@ export default function Settings({ me, partner, onClose, onSaved }: Props) {
     currentSubscription().then((s) => setPushOn(Boolean(s)))
   }, [])
 
+  async function removePreset(id: string) {
+    const { error } = await supabase
+      .from('profiles')
+      .update({ presets: (me.presets ?? []).filter((p) => p.id !== id) })
+      .eq('id', me.id)
+    if (error) setMsg(error.message)
+    else onSaved()
+  }
+
   async function save() {
     const { error } = await supabase.from('profiles').update({ display_name: name.trim() || 'Me', color }).eq('id', me.id)
     if (error) setMsg(error.message)
@@ -88,6 +97,22 @@ export default function Settings({ me, partner, onClose, onSaved }: Props) {
             <p><span className="dot" style={{ background: partner.color }} /> {partner.display_name} is connected</p>
           ) : (
             <p className="hint">Share this invite code with your partner: <b className="code">{invite}</b></p>
+          )}
+        </div>
+
+        <div className="stack">
+          <span className="muted small">Quick add</span>
+          {(me.presets?.length ?? 0) === 0 ? (
+            <p className="hint">When you create an event, tick ☆ Save as quick add. It then appears as a one-tap button under any day.</p>
+          ) : (
+            <ul className="preset-list">
+              {me.presets!.map((p) => (
+                <li key={p.id}>
+                  <span>{p.title} <small className="muted">{p.start}–{p.end}</small></span>
+                  <button className="link" aria-label={`Remove ${p.title}`} onClick={() => removePreset(p.id)}>Remove</button>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
 

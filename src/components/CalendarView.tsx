@@ -7,6 +7,8 @@ import EventSheet from './EventSheet'
 import Settings from './Settings'
 import RosterImport, { RouteChain } from './RosterImport'
 import { DUTY_ICON, DUTY_LABEL, type DutyType } from '../lib/roster'
+import { presetTimes, type Preset } from '../lib/presets'
+import { supabase } from '../lib/supabase'
 
 interface Props {
   me: Profile
@@ -36,6 +38,8 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
   const [newStart, setNewStart] = useState<Date | null>(null)
   const [showSettings, setShowSettings] = useState(false)
   const [showRoster, setShowRoster] = useState(false)
+  const [undo, setUndo] = useState<{ id: string; label: string } | null>(null)
+  const [quickError, setQuickError] = useState('')
   const [whoFilter, setWhoFilter] = useState<'all' | 'me' | 'partner'>('all')
 
   const people = useMemo(() => {
@@ -72,6 +76,29 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
 
   function colorOf(e: CalEvent) {
     return people.get(e.owner_id)?.color ?? '#999'
+  }
+
+  async function quickAdd(p: Preset) {
+    setQuickError('')
+    const { data, error } = await supabase
+      .from('events')
+      .insert({
+        couple_id: me.couple_id, owner_id: me.id, title: p.title, kind: p.kind, duty_type: p.duty_type,
+        together: false, all_day: false, remind_minutes: null, ...presetTimes(p, selected),
+      })
+      .select('id')
+      .single()
+    if (error) return setQuickError(error.message)
+    onChange()
+    setUndo({ id: data.id, label: `${p.duty_type ? DUTY_ICON[p.duty_type] + ' ' : ''}${p.title}` })
+    window.setTimeout(() => setUndo((u) => (u?.id === data.id ? null : u)), 6000)
+  }
+
+  async function undoQuickAdd() {
+    if (!undo) return
+    await supabase.from('events').delete().eq('id', undo.id)
+    setUndo(null)
+    onChange()
   }
 
   function openNew(start?: Date) {
@@ -178,6 +205,18 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
           </div>
         )}
 
+        {(me.presets?.length ?? 0) > 0 && (
+          <div className="quick-add">
+            <span className="free-label">Quick add</span>
+            {me.presets!.map((p) => (
+              <button key={p.id} className={`quick-chip ${p.duty_type ? `duty-${p.duty_type}` : ''}`} onClick={() => quickAdd(p)}>
+                {p.duty_type && <span aria-hidden>{DUTY_ICON[p.duty_type]}</span>} {p.title} <small>{p.start}–{p.end}</small>
+              </button>
+            ))}
+          </div>
+        )}
+        {quickError && <p className="error">{quickError}</p>}
+
         {dayEvents.length === 0 && <p className="muted empty">Nothing planned.</p>}
         <ul className="events">
           {dayEvents.map((e) => {
@@ -210,6 +249,13 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
 
       <button className="fab" aria-label="Add event" onClick={() => openNew()}>+</button>
 
+      {undo && (
+        <div className="snackbar" role="status">
+          <span>Added {undo.label}</span>
+          <button className="link" onClick={undoQuickAdd}>Undo</button>
+        </div>
+      )}
+
       {editing && (
         <EventSheet
           me={me}
@@ -221,6 +267,7 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
           canEdit={editing === 'new' || editing.owner_id === me.id || editing.together}
           onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); onChange() }}
+          onPresetSaved={onProfileChange}
         />
       )}
       {showRoster && <RosterImport onClose={() => setShowRoster(false)} onSaved={onChange} />}

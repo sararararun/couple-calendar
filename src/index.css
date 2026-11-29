@@ -222,3 +222,20 @@ option { background: var(--surface); color: var(--ink); }
 
 .duty-pills button span { color: var(--duty); }
 .duty-pills button.on span { color: inherit; }
+
+/* Quick add presets */
+.quick-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; }
+.quick-chip { padding: 6px 12px; border-radius: 999px; background: var(--surface); border: 1px dashed var(--line); font-size: 13px; font-weight: 600; }
+.quick-chip span { color: var(--duty, var(--accent)); }
+.quick-chip small { color: var(--muted); font-weight: 400; margin-left: 2px; }
+.preset-list { list-style: none; margin: 0; padding: 0; background: var(--surface); border-radius: 12px; }
+.preset-list li { display: flex; justify-content: space-between; align-items: center; padding: 6px 6px 6px 14px; }
+.preset-list li + li { border-top: 1px solid var(--line); }
+.snackbar {
+  position: fixed; left: max(16px, calc(50vw - 264px)); bottom: calc(env(safe-area-inset-bottom) + 34px); z-index: 20;
+  display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-radius: 999px;
+  background: var(--ink); color: var(--bg); font-size: 14px; max-width: calc(100vw - 120px); animation: up .2s ease-out;
+}
+.snackbar .link { color: var(--bg); font-weight: 700; text-decoration: underline; }
+.row-sub > span { display: flex; flex-direction: column; gap: 2px; }
+.row-sub small { font-size: 12px; }

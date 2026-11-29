@@ -51,6 +51,8 @@ Roster events are `kind = 'busy'` with `duty_type` (`flight|standby|training|awa
 
 **Grab me / pickup** (`006_pickup.sql`): owner sets `pickup` + `pickup_minutes` (30|60) on a ✈ flight event (`duty_type = 'flight'`; the form hides it otherwise and clears it on save). `notify-partner` pushes the partner on request/cancel/time change, and the minute cron pass `handlePickups` reminds the partner `pickup_minutes` before `ends_at` (place = last airport of `route`, else `location`), then sets `pickup_reminded`. Other edits to roster events send no push.
 
+**Quick-add presets** (`008_presets.sql`, `lib/presets.ts`): `profiles.presets` jsonb array (max 12) of `{id,title,duty_type,kind,start,end}`. Saved from the event form ("Save as quick add"), shown as chips under the selected day, removed in Settings. A tap inserts the event at once with a 6 s Undo. Events with a `duty_type` that aren't `together` send no partner push.
+
 **Security:** every SECURITY DEFINER function in `public` must revoke EXECUTE from `public, anon` (and from `authenticated` for trigger functions) and check `auth.uid()` (`005_security.sql`). Check with the security advisor: `GET /v1/projects/{ref}/advisors/security`.
 
 ## Debugging notifications

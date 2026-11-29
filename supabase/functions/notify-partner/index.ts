@@ -31,6 +31,8 @@ type EventRow = {
   location?: string | null;
   pickup?: boolean;
   pickup_minutes?: number;
+  duty_type?: string | null;
+  together?: boolean;
 };
 
 const TZ = () => Deno.env.get("APP_TIMEZONE") ?? "UTC";
@@ -116,8 +118,8 @@ async function handleWebhook(body: { type: string; record: EventRow; old_record?
     await pushTo(partner, { title: `🚗 Pickup time changed`, body: `${who}: ${e.title} · now done ${at}`, url: `/?date=${e.ends_at.slice(0, 10)}` });
     return;
   }
-  // Roster duties are private to the owner unless shared; don't announce their edits.
-  if (e.source === "roster") return;
+  // Duties (imported or with a duty icon) are private to the owner unless shared; don't announce them.
+  if (e.source === "roster" || (e.duty_type && !e.together)) return;
 
   const verb = body.type === "INSERT" ? "added" : "updated";
   const label = e.kind === "activity" ? "an activity" : e.kind === "busy" ? "busy time" : "an appointment";
