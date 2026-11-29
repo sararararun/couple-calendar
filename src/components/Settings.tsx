@@ -18,6 +18,7 @@ export default function Settings({ me, partner, onClose, onSaved }: Props) {
   const [invite, setInvite] = useState('')
   const [pushOn, setPushOn] = useState(false)
   const [msg, setMsg] = useState('')
+  const [newPassword, setNewPassword] = useState('')
   const isIOS = /iPhone|iPad/.test(navigator.userAgent)
 
   useEffect(() => {
@@ -29,6 +30,13 @@ export default function Settings({ me, partner, onClose, onSaved }: Props) {
     const { error } = await supabase.from('profiles').update({ display_name: name.trim() || 'Me', color }).eq('id', me.id)
     if (error) setMsg(error.message)
     else { onSaved(); onClose() }
+  }
+
+  async function changePassword(e: React.FormEvent) {
+    e.preventDefault()
+    const { error } = await supabase.auth.updateUser({ password: newPassword })
+    if (error) setMsg(error.message)
+    else { setNewPassword(''); setMsg('Password changed') }
   }
 
   async function togglePush() {
@@ -82,6 +90,13 @@ export default function Settings({ me, partner, onClose, onSaved }: Props) {
             <p className="hint">Share this invite code with your partner: <b className="code">{invite}</b></p>
           )}
         </div>
+
+        <form className="stack" onSubmit={changePassword}>
+          <span className="muted small">Change password</span>
+          <input type="password" minLength={8} required placeholder="New password (8+ characters)" autoComplete="new-password"
+            value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+          <button disabled={newPassword.length < 8}>Change password</button>
+        </form>
 
         {msg && <p className="muted">{msg}</p>}
         <button className="danger" onClick={() => supabase.auth.signOut()}>Sign out</button>
