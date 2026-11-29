@@ -49,7 +49,7 @@ Roster events are `kind = 'busy'` with `duty_type` (`flight|standby|training|awa
 
 **Both view = shared free-time summary** (`CalendarView.tsx`, `lib/time.ts` `freeMinutes`/`upcomingFree`): month cells show free hours together (8:00–22:00, ♥ = whole window), plus a "Next free time together" list of gaps of 2h or more. Any event with a `duty_type` (imported, or picked by hand in `EventSheet`'s Icon row, incl. `office` 💻 Work) is hidden from Both unless `pickup` or `together`, but still counts in free-time math.
 
-**Grab me / pickup** (`006_pickup.sql`): owner sets `pickup` + `pickup_minutes` (30|60) on an event. `notify-partner` pushes the partner on request/cancel/time change, and the minute cron pass `handlePickups` reminds the partner `pickup_minutes` before `ends_at` (place = last airport of `route`, else `location`), then sets `pickup_reminded`. Other edits to roster events send no push.
+**Grab me / pickup** (`006_pickup.sql`): owner sets `pickup` + `pickup_minutes` (30|60) on a ✈ flight event (`duty_type = 'flight'`; the form hides it otherwise and clears it on save). `notify-partner` pushes the partner on request/cancel/time change, and the minute cron pass `handlePickups` reminds the partner `pickup_minutes` before `ends_at` (place = last airport of `route`, else `location`), then sets `pickup_reminded`. Other edits to roster events send no push.
 
 **Security:** every SECURITY DEFINER function in `public` must revoke EXECUTE from `public, anon` (and from `authenticated` for trigger functions) and check `auth.uid()` (`005_security.sql`). Check with the security advisor: `GET /v1/projects/{ref}/advisors/security`.
 

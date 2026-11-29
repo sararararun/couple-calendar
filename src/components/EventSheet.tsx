@@ -103,7 +103,7 @@ export default function EventSheet({ me, partner, ownerName, day, start, event, 
       notes: notes.trim() || null,
       remind_minutes: remind === '' ? null : Number(remind),
       duty_type: duty,
-      pickup: pickup && !allDay,
+      pickup: pickup && !allDay && duty === 'flight', // Grab me is for flights only
       pickup_minutes: pickupMinutes,
     }
     const { error } = event
@@ -175,7 +175,7 @@ export default function EventSheet({ me, partner, ownerName, day, start, event, 
             ))}
           </div>
 
-          {isOwner && !allDay && (
+          {isOwner && !allDay && duty === 'flight' && (
             <div className={`grab ${pickup ? 'on' : ''}`}>
               <label className="row">
                 <span>
