@@ -13,6 +13,7 @@ export default function App() {
   const [me, setMe] = useState<Profile | null>(null)
   const [partner, setPartner] = useState<Profile | null>(null)
   const [events, setEvents] = useState<CalEvent[]>([])
+  const [loadError, setLoadError] = useState('')
 
   useEffect(() => {
     registerSW()
@@ -26,7 +27,8 @@ export default function App() {
 
   const loadProfiles = useCallback(async () => {
     if (!session) return
-    const { data } = await supabase.from('profiles').select('*')
+    const { data, error } = await supabase.from('profiles').select('*')
+    setLoadError(error ? error.message : '')
     const rows = (data ?? []) as Profile[]
     setMe(rows.find((p) => p.id === session.user.id) ?? null)
     setPartner(rows.find((p) => p.id !== session.user.id) ?? null)
@@ -67,7 +69,21 @@ export default function App() {
   }
   if (!ready) return null
   if (!session) return <Auth />
-  if (!me) return <main className="center-card"><p>Loading…</p></main>
+  if (!me) {
+    return (
+      <main className="center-card">
+        {loadError ? (
+          <>
+            <p className="error">Couldn't load your profile: {loadError}</p>
+            <button onClick={loadProfiles}>Try again</button>
+            <button className="link" onClick={() => supabase.auth.signOut()}>Sign out</button>
+          </>
+        ) : (
+          <p>Loading…</p>
+        )}
+      </main>
+    )
+  }
   if (!me.couple_id) return <Pair onDone={loadProfiles} />
 
   return (
