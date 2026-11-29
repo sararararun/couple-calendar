@@ -51,8 +51,8 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
   const visible = useMemo(
     () =>
       events.filter((e) =>
-        // Duties (imported or picked by hand) stay out of Both unless shared (Together) or a pickup is asked.
-        whoFilter === 'all' ? !(e.duty_type && !e.pickup && !e.together) : whoFilter === 'me' ? e.owner_id === me.id || e.together : e.owner_id !== me.id || e.together,
+        // Crew duties (imported or picked by hand) stay out of Both unless shared or a pickup is asked; 💻 Work shows.
+        whoFilter === 'all' ? !(e.duty_type && e.duty_type !== 'office' && !e.pickup && !e.together) : whoFilter === 'me' ? e.owner_id === me.id || e.together : e.owner_id !== me.id || e.together,
       ),
     [events, whoFilter, me.id],
   )

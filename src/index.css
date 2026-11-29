@@ -239,3 +239,4 @@ option { background: var(--surface); color: var(--ink); }
 .snackbar .link { color: var(--bg); font-weight: 700; text-decoration: underline; }
 .row-sub > span { display: flex; flex-direction: column; gap: 2px; }
 .row-sub small { font-size: 12px; }
+.duty-pills .duty-icon-btn { min-width: 48px; font-size: 18px; padding: 6px 12px; }

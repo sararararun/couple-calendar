@@ -115,9 +115,12 @@ export default function EventSheet({ me, partner, ownerName, day, start, event, 
       : await supabase.from('events').insert({ ...row, couple_id: me.couple_id, owner_id: me.id })
     if (!error && asPreset && !allDay) {
       const preset: Preset = { id: crypto.randomUUID(), title: title.trim(), duty_type: duty, kind, start: startTime, end: endTime }
+      const same = (p: Preset) =>
+        p.title.toLowerCase() === preset.title.toLowerCase() && p.duty_type === preset.duty_type && p.start === preset.start && p.end === preset.end
+      const others = (me.presets ?? []).filter((p) => !same(p)) // saving the same preset again just moves it to the end
       const { error: pErr } = await supabase
         .from('profiles')
-        .update({ presets: [...(me.presets ?? []), preset].slice(-MAX_PRESETS) })
+        .update({ presets: [...others, preset].slice(-MAX_PRESETS) })
         .eq('id', me.id)
       if (pErr) {
         setBusy(false)
@@ -178,8 +181,9 @@ export default function EventSheet({ me, partner, ownerName, day, start, event, 
             <div className="pills duty-pills" role="radiogroup" aria-label="Duty icon">
               <button type="button" role="radio" aria-checked={duty === null} className={duty === null ? 'on' : ''} onClick={() => pickDuty(null)}>None</button>
               {[...DUTY_CHOICES, ...(duty && !DUTY_CHOICES.includes(duty) ? [duty] : [])].map((d) => (
-                <button type="button" role="radio" aria-checked={duty === d} key={d} className={`duty-${d} ${duty === d ? 'on' : ''}`} onClick={() => pickDuty(d)}>
-                  <span aria-hidden>{DUTY_ICON[d]}</span> {DUTY_LABEL[d]}
+                <button type="button" role="radio" aria-checked={duty === d} aria-label={DUTY_LABEL[d]} title={DUTY_LABEL[d]} key={d}
+                  className={`duty-icon-btn duty-${d} ${duty === d ? 'on' : ''}`} onClick={() => pickDuty(d)}>
+                  <span aria-hidden>{DUTY_ICON[d]}</span>
                 </button>
               ))}
             </div>
