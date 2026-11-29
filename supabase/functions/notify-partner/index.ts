@@ -1,7 +1,7 @@
 // Sends web push notifications.
 // Called two ways:
 //  1. Database webhook on public.events INSERT/UPDATE -> notifies the partner.
-//  2. Cron every 5 min with body {"mode":"reminders"} -> sends due reminders to both people.
+//  2. Cron every minute with body {"mode":"reminders"} -> sends due reminders to both people.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 
@@ -115,7 +115,11 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   try {
     if (body.mode === "reminders") await handleReminders();
-    else await handleWebhook(body);
+    else {
+      await handleWebhook(body);
+      // A saved event may already be inside its reminder window: send it now.
+      await handleReminders();
+    }
   } catch (err) {
     console.error("notify-partner failed", err);
     return new Response(`error: ${(err as { message?: string }).message ?? err}`, { status: 500 });

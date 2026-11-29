@@ -43,7 +43,7 @@ select vault.create_secret('https://YOUR-PROJECT-REF.supabase.co/functions/v1/no
 select vault.create_secret('YOUR-WEBHOOK-SECRET', 'webhook_secret');
 ```
 Then run `supabase/migrations/003_webhook_and_cron.sql`. It notifies the partner when events change
-and checks for due reminders every 5 minutes.
+and checks for due reminders every minute.
 
 ### 5. Run locally
 ```bash

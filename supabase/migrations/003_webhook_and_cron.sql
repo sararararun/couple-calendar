@@ -1,4 +1,4 @@
--- Calls the notify-partner edge function when events change, and every 5 minutes for reminders.
+-- Calls the notify-partner edge function when events change, and every minute for reminders.
 -- Before running, store two Vault secrets (SQL Editor):
 --   select vault.create_secret('https://YOUR-PROJECT-REF.supabase.co/functions/v1/notify-partner', 'notify_url');
 --   select vault.create_secret('YOUR-WEBHOOK-SECRET', 'webhook_secret');
@@ -36,4 +36,4 @@ create trigger events_notify after insert or update on public.events
   for each row execute function public.events_notify();
 
 select cron.unschedule(jobid) from cron.job where jobname = 'couple-calendar-reminders';
-select cron.schedule('couple-calendar-reminders', '*/5 * * * *', $$select public.call_notify('{"mode":"reminders"}'::jsonb)$$);
+select cron.schedule('couple-calendar-reminders', '* * * * *', $$select public.call_notify('{"mode":"reminders"}'::jsonb)$$);
