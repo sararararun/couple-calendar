@@ -6,7 +6,7 @@ plan activities and appointments, and get push notifications on iPhone.
 Stack: React + Vite (frontend, hosted on Vercel), Supabase (auth, Postgres, realtime, edge function).
 
 ## Features
-- Email sign-in with a 6-digit code (works inside the iPhone home-screen app)
+- Email + password sign-in (confirm your email once, then sign in inside the iPhone home-screen app)
 - Pair with your partner using an invite code
 - Month view with colored dots per person; filter Both / Me / Partner
 - Event types: Activity, Appointment, Busy; mark events as "Together"
@@ -20,8 +20,6 @@ Stack: React + Vite (frontend, hosted on Vercel), Supabase (auth, Postgres, real
 ### 1. Supabase project
 1. Create a project at https://supabase.com.
 2. Open **SQL Editor**, paste `supabase/migrations/001_init.sql`, and run it.
-3. **Authentication > Email Templates > Magic Link**: put `{{ .Token }}` in the template so the email shows the 6-digit code.
-   Example body: `<p>Your code: <b>{{ .Token }}</b></p>`
 
 ### 2. Push keys
 ```bash
@@ -38,28 +36,28 @@ npx supabase functions deploy notify-partner --no-verify-jwt
 ```
 `APP_TIMEZONE` sets the time zone shown in notification text.
 
-### 4. Database webhook (partner notifications)
-**Database > Webhooks > Create**:
-- Table: `events`, events: Insert + Update
-- Type: HTTP Request, POST, URL `https://YOUR-PROJECT-REF.supabase.co/functions/v1/notify-partner`
-- Header: `x-webhook-secret` = your webhook secret
+### 4. Notifications and reminders
+In the SQL Editor, store the function URL and webhook secret in Vault:
+```sql
+select vault.create_secret('https://YOUR-PROJECT-REF.supabase.co/functions/v1/notify-partner', 'notify_url');
+select vault.create_secret('YOUR-WEBHOOK-SECRET', 'webhook_secret');
+```
+Then run `supabase/migrations/003_webhook_and_cron.sql`. It notifies the partner when events change
+and checks for due reminders every 5 minutes.
 
-### 5. Reminders
-Edit `supabase/migrations/002_reminders_cron.sql` (project ref + secret), then run it in the SQL Editor.
-It checks for due reminders every 5 minutes.
-
-### 6. Run locally
+### 5. Run locally
 ```bash
 cp .env.example .env   # fill in values
 npm install
 npm run dev
 ```
 
-### 7. Deploy to Vercel
+### 6. Deploy to Vercel
 Import the repo at https://vercel.com/new. Add the three `VITE_*` variables from `.env.example`.
 Then in Supabase **Authentication > URL Configuration**, set Site URL to your Vercel URL.
 
-### 8. On each iPhone (iOS 16.4+)
+### 7. On each iPhone (iOS 16.4+)
 1. Open the Vercel URL in Safari.
 2. Tap Share, then **Add to Home Screen**.
-3. Open the app from the home screen, sign in, then Settings > **Turn on notifications**.
+3. Open the app from the home screen. Create an account, tap the link in the confirmation email, then sign in.
+4. In Settings, tap **Turn on notifications**.

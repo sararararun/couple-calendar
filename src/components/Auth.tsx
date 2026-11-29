@@ -2,49 +2,66 @@ import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 
 export default function Auth() {
+  const [mode, setMode] = useState<'signin' | 'signup'>('signin')
   const [email, setEmail] = useState('')
-  const [code, setCode] = useState('')
-  const [step, setStep] = useState<'email' | 'code'>('email')
+  const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [info, setInfo] = useState('')
 
-  async function sendCode(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault()
     setBusy(true)
     setError('')
-    const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true } })
+    setInfo('')
+    if (mode === 'signup') {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { emailRedirectTo: window.location.origin },
+      })
+      if (error) setError(error.message)
+      else if (!data.session) {
+        setInfo('Check your email and tap the confirmation link. Then come back here and sign in.')
+        setMode('signin')
+      }
+    } else {
+      const { error } = await supabase.auth.signInWithPassword({ email, password })
+      if (error) {
+        setError(
+          error.message === 'Email not confirmed'
+            ? 'Please tap the confirmation link in your email first.'
+            : error.message,
+        )
+      }
+    }
     setBusy(false)
-    if (error) setError(error.message)
-    else setStep('code')
-  }
-
-  async function verify(e: React.FormEvent) {
-    e.preventDefault()
-    setBusy(true)
-    setError('')
-    const { error } = await supabase.auth.verifyOtp({ email, token: code.trim(), type: 'email' })
-    setBusy(false)
-    if (error) setError(error.message)
   }
 
   return (
     <main className="center-card">
       <div className="logo">♥</div>
       <h1>Our Calendar</h1>
-      {step === 'email' ? (
-        <form onSubmit={sendCode}>
-          <p className="muted">Sign in with your email. We'll send you a 6-digit code.</p>
-          <input type="email" required placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
-          <button className="primary" disabled={busy}>{busy ? 'Sending…' : 'Send code'}</button>
-        </form>
-      ) : (
-        <form onSubmit={verify}>
-          <p className="muted">Enter the code sent to <b>{email}</b>.</p>
-          <input inputMode="numeric" autoComplete="one-time-code" required placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} />
-          <button className="primary" disabled={busy}>{busy ? 'Checking…' : 'Sign in'}</button>
-          <button type="button" className="link" onClick={() => setStep('email')}>Use a different email</button>
-        </form>
-      )}
+      <form onSubmit={submit}>
+        <p className="muted">{mode === 'signin' ? 'Sign in to your shared calendar.' : 'Create your account.'}</p>
+        <input type="email" required placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+        <input
+          type="password"
+          required
+          minLength={8}
+          placeholder="Password (8+ characters)"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+        />
+        <button className="primary" disabled={busy}>
+          {busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'}
+        </button>
+        <button type="button" className="link" onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setError('') }}>
+          {mode === 'signin' ? 'New here? Create an account' : 'Have an account? Sign in'}
+        </button>
+      </form>
+      {info && <p className="hint">{info}</p>}
       {error && <p className="error">{error}</p>}
     </main>
   )
