@@ -1,3 +1,7 @@
 [functions.notify-partner]
 # The function checks its own x-webhook-secret header instead of a user JWT.
 verify_jwt = false
+
+[functions.parse-roster]
+# Gateway checks the user's JWT; the function also calls auth.getUser().
+verify_jwt = true

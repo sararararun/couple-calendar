@@ -14,6 +14,7 @@ Stack: React + Vite (frontend, hosted on Vercel), Supabase (auth, Postgres, real
 - Live sync between both phones
 - Push notifications when your partner adds or changes an event
 - Reminders (at start, 15 min, 1 hour, 1 day before)
+- Crew roster import: screenshot the crew app's Duties list, review, and add all duties with ✈ / ⏱ / 📘 / 🏨 / 🌴 icons (needs an Anthropic API key)
 
 ## Setup
 
@@ -44,6 +45,14 @@ select vault.create_secret('YOUR-WEBHOOK-SECRET', 'webhook_secret');
 ```
 Then run `supabase/migrations/003_webhook_and_cron.sql`. It notifies the partner when events change
 and checks for due reminders every minute.
+
+### Roster import (optional)
+Run `supabase/migrations/004_roster.sql` (first statement on its own), then `005_security.sql`.
+Deploy `parse-roster` (keeps JWT verification on) and set its key:
+```bash
+npx supabase functions deploy parse-roster
+npx supabase secrets set ANTHROPIC_API_KEY=...
+```
 
 ### 5. Run locally
 ```bash

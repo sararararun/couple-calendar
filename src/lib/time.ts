@@ -1,5 +1,6 @@
 import { addDays, endOfDay, max, min, startOfDay } from 'date-fns'
 import type { CalEvent } from '../types'
+import { FREE_DUTIES } from './roster'
 
 export function eventsOnDay(events: CalEvent[], day: Date) {
   const s = startOfDay(day).getTime()
@@ -13,7 +14,8 @@ export function eventsOnDay(events: CalEvent[], day: Date) {
 export function freeTogether(events: CalEvent[], day: Date, dayStartHour = 8, dayEndHour = 22, minMinutes = 60) {
   const winStart = new Date(startOfDay(day).getTime() + dayStartHour * 3600e3)
   const winEnd = new Date(startOfDay(day).getTime() + dayEndHour * 3600e3)
-  const dayEvents = eventsOnDay(events, day)
+  // Leave and rest days from the roster count as free time.
+  const dayEvents = eventsOnDay(events, day).filter((e) => !(e.duty_type && FREE_DUTIES.includes(e.duty_type)))
   if (dayEvents.some((e) => e.all_day && e.kind !== 'activity')) return []
   const blocks = dayEvents
     .filter((e) => !e.all_day)

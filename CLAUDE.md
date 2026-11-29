@@ -10,9 +10,10 @@ Shared calendar PWA for two people (a couple): React 19 + Vite + TypeScript fron
 npm run dev      # Vite dev server; needs .env (copy .env.example)
 npm run build    # tsc -b && vite build (this is the type check)
 npm run lint     # eslint .
+npm test         # node --test on src/lib/*.test.ts (roster parsing); single file: node --test --experimental-strip-types src/lib/roster.test.ts
 ```
 
-There is no test suite. Verify with `npm run build` and `npm run lint`.
+Tests are excluded from the app build (`tsconfig.app.json`), so they must import with `.ts` extensions and use only Node built-ins.
 
 Frontend env vars (all public, `VITE_*`): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_VAPID_PUBLIC_KEY`. Without the first two, `App.tsx` renders a setup notice instead of the app.
 
@@ -39,6 +40,14 @@ Frontend env vars (all public, `VITE_*`): `VITE_SUPABASE_URL`, `VITE_SUPABASE_AN
    Function secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `WEBHOOK_SECRET`, `APP_TIMEZONE` (formats times in notification text).
 
 **Auth:** email + password with email confirmation. On the free plan's default mailer, email templates can't be customized (so no OTP-code emails), and only 2 emails/hour are allowed. The Supabase Site URL must point at the Vercel production URL so confirmation links land in the app.
+
+**Roster import** (crew duties from screenshots of the airline crew app's "Duties" list):
+1. `RosterImport.tsx` shrinks screenshots and calls edge function `parse-roster` (JWT required; uses `ANTHROPIC_API_KEY` secret, model `claude-haiku-5-5`, structured output). The function only **transcribes** each duty (code, route, printed local dates/times); it never interprets.
+2. `src/lib/roster.ts` does everything deterministic and is unit-tested against a real December roster: duty type from code/route (`classify`), year from printed weekday, airport-local time to UTC via the airport time-zone table, "+1" overnight ends, and synthetic `away` events covering layovers between legs. Unknown airports fall back to Bangkok time with a warning.
+3. Review screen, then RPC `apply_roster(p_from, p_to, p_events)` replaces the caller's `source='roster'` events in that range (manual events untouched) and sends **one** summary push (`type: 'ROSTER'` in `notify-partner`); `events_notify` skips per-row pushes for roster inserts.
+Roster events are `kind = 'work'` with `duty_type` (`flight|standby|training|away|leave|rest`); `leave`/`rest` count as free time in `freeTogether`. The importer owns the events, so the crew member imports from their own account.
+
+**Security:** every SECURITY DEFINER function in `public` must revoke EXECUTE from `public, anon` (and from `authenticated` for trigger functions) and check `auth.uid()` (`005_security.sql`). Check with the security advisor: `GET /v1/projects/{ref}/advisors/security`.
 
 ## Debugging notifications
 

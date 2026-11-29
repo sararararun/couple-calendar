@@ -10,6 +10,11 @@
   --soft: #fdecef;
   --danger: #d33a3a;
   --radius: 16px;
+  --flight: #3b6fd8;
+  --standby: #c98a12;
+  --training: #7a62c9;
+  --away: #2a9486;
+  --leave: #3f9a62;
   color-scheme: light;
   font-family: ui-rounded, -apple-system, BlinkMacSystemFont, 'SF Pro Rounded', 'Segoe UI', system-ui, sans-serif;
 }
@@ -21,6 +26,11 @@
     --muted: #a8979b;
     --line: #3a2d31;
     --soft: #3a2228;
+    --flight: #7da2ff;
+    --standby: #f0b544;
+    --training: #ab98f0;
+    --away: #5cc7b8;
+    --leave: #72c792;
     color-scheme: dark;
   }
 }
@@ -58,7 +68,8 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); }
 .topbar { display: flex; align-items: center; gap: 4px; padding: 12px 0 8px; }
 .icon { background: none; font-size: 24px; padding: 6px 12px; line-height: 1; }
 .month-title { background: none; font-size: 22px; font-weight: 800; padding: 6px 4px; }
-.settings-btn { margin-left: auto; font-size: 20px; }
+.roster-btn { margin-left: auto; font-size: 20px; }
+.topbar .icon:last-child { font-size: 20px; }
 .legend { display: flex; gap: 8px; margin-bottom: 12px; overflow-x: auto; }
 .chip { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-weight: 500; font-size: 14px; white-space: nowrap; }
 .chip.on { border-color: var(--accent); background: var(--soft); }
@@ -131,3 +142,48 @@ option { background: var(--surface); color: var(--ink); }
 
 @keyframes up { from { transform: translateY(40px); opacity: 0; } }
 @keyframes fade { from { opacity: 0; } }
+
+/* Roster duties */
+.duty-flight { --duty: var(--flight); }
+.duty-standby { --duty: var(--standby); }
+.duty-training { --duty: var(--training); }
+.duty-away { --duty: var(--away); }
+.duty-leave, .duty-rest { --duty: var(--leave); }
+.cell-duty { font-size: 12px; line-height: 1; color: var(--duty); filter: saturate(1.2); }
+.cell.sel .cell-duty { color: var(--duty); }
+.duty-icon-inline { color: var(--duty); }
+.route-chain { letter-spacing: .5px; font-variant-numeric: tabular-nums; }
+.route-sep { color: var(--muted); font-weight: 400; margin: 0 3px; }
+.event.duty-leave, .event.duty-rest { opacity: .8; }
+
+.roster-intro { margin: 0; line-height: 1.45; }
+.shot-drop {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  min-height: 180px; border: 2px dashed var(--line); border-radius: var(--radius); background: var(--surface);
+  cursor: pointer; text-align: center; padding: 16px;
+}
+.shot-drop:focus-within { border-color: var(--accent); }
+.shot-drop.has-shots { min-height: 0; border-style: solid; }
+.shot-drop-icon { font-size: 34px; color: var(--flight); transform: rotate(-20deg); margin-bottom: 4px; }
+.shot-row { display: flex; gap: 8px; overflow-x: auto; width: 100%; padding: 2px; }
+.shot-row img { height: 140px; border-radius: 10px; border: 1px solid var(--line); flex: none; }
+.shot-add { flex: none; width: 64px; height: 140px; display: grid; place-items: center; font-size: 28px; color: var(--muted); border-radius: 10px; background: var(--bg); }
+
+.roster-summary { margin: 0; font-weight: 600; line-height: 1.45; }
+.roster-summary .muted { font-weight: 400; }
+.roster-days { display: flex; flex-direction: column; gap: 10px; }
+.roster-day { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: start; }
+.roster-date { display: flex; flex-direction: column; align-items: center; padding-top: 8px; color: var(--muted); font-size: 12px; }
+.roster-date b { color: var(--ink); font-size: 20px; line-height: 1.1; }
+.roster-day ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.duty-row { display: flex; align-items: center; gap: 12px; background: var(--surface); border-radius: 12px; padding: 10px 12px; }
+.duty-row.off { opacity: .45; }
+.duty-row.off .duty-body b { text-decoration: line-through; }
+.duty-icon { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%; color: var(--duty); background: color-mix(in srgb, var(--duty) 16%, transparent); font-size: 16px; }
+.duty-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.duty-body b { overflow-wrap: anywhere; }
+.duty-body small { color: var(--muted); font-size: 13px; }
+.duty-body .duty-warn { color: var(--standby); }
+.duty-row input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
+.roster-footer { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); background: var(--bg); padding: 10px 0 4px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); }
+.roster-footer p { margin: 0; }

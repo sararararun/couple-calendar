@@ -5,6 +5,8 @@ import { KIND_LABEL } from '../types'
 import { eventsOnDay, freeTogether, monthGrid } from '../lib/time'
 import EventSheet from './EventSheet'
 import Settings from './Settings'
+import RosterImport, { RouteChain } from './RosterImport'
+import { DUTY_ICON, DUTY_LABEL, type DutyType } from '../lib/roster'
 
 interface Props {
   me: Profile
@@ -15,6 +17,12 @@ interface Props {
 }
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+
+// The one duty icon shown in a month cell, most important first.
+const DUTY_RANK: DutyType[] = ['flight', 'away', 'standby', 'training', 'leave', 'rest']
+function mainDuty(evs: CalEvent[]) {
+  return DUTY_RANK.find((t) => evs.some((e) => e.duty_type === t))
+}
 
 function initialDate() {
   const q = new URLSearchParams(location.search).get('date')
@@ -27,6 +35,7 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
   const [editing, setEditing] = useState<CalEvent | 'new' | null>(null)
   const [newStart, setNewStart] = useState<Date | null>(null)
   const [showSettings, setShowSettings] = useState(false)
+  const [showRoster, setShowRoster] = useState(false)
   const [whoFilter, setWhoFilter] = useState<'all' | 'me' | 'partner'>('all')
 
   const people = useMemo(() => {
@@ -64,7 +73,8 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
           {format(month, 'MMMM yyyy')}
         </button>
         <button className="icon" aria-label="Next month" onClick={() => setMonth(addMonths(month, 1))}>›</button>
-        <button className="icon settings-btn" aria-label="Settings" onClick={() => setShowSettings(true)}>⚙</button>
+        <button className="icon roster-btn" aria-label="Import roster" onClick={() => setShowRoster(true)}>✈</button>
+        <button className="icon" aria-label="Settings" onClick={() => setShowSettings(true)}>⚙</button>
       </header>
 
       <div className="legend">
@@ -82,6 +92,8 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
         {WEEKDAYS.map((d) => <div key={d} className="wd">{d}</div>)}
         {days.map((d) => {
           const evs = eventsOnDay(visible, d)
+          const duty = mainDuty(evs)
+          const others = evs.filter((e) => !e.duty_type)
           return (
             <button
               key={d.toISOString()}
@@ -90,7 +102,8 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
             >
               <span className="num">{d.getDate()}</span>
               <span className="dots">
-                {evs.slice(0, 4).map((e) => (
+                {duty && <span className={`cell-duty duty-${duty}`} title={DUTY_LABEL[duty]}>{DUTY_ICON[duty]}</span>}
+                {others.slice(0, duty ? 2 : 4).map((e) => (
                   <span key={e.id} className={`dot ${e.together ? 'heart' : ''}`} style={{ background: e.together ? undefined : colorOf(e) }} />
                 ))}
               </span>
@@ -123,15 +136,19 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
             const owner = people.get(e.owner_id)
             return (
               <li key={e.id}>
-                <button className={`event kind-${e.kind}`} onClick={() => setEditing(e)} style={{ ['--c' as string]: e.together ? 'var(--together)' : colorOf(e) }}>
+                <button className={`event kind-${e.kind} ${e.duty_type ? `duty-${e.duty_type}` : ''}`} onClick={() => setEditing(e)} style={{ ['--c' as string]: e.together ? 'var(--together)' : colorOf(e) }}>
                   <span className="time">
                     {e.all_day ? 'All day' : `${format(parseISO(e.starts_at), 'h:mm a')}`}
                     {!e.all_day && <small>{format(parseISO(e.ends_at), 'h:mm a')}</small>}
                   </span>
                   <span className="body">
-                    <b>{e.together && '♥ '}{e.title}</b>
+                    <b>
+                      {e.duty_type && <span className="duty-icon-inline" aria-hidden>{DUTY_ICON[e.duty_type]} </span>}
+                      {e.together && '♥ '}
+                      {e.route ? <RouteChain route={e.route} /> : e.title}
+                    </b>
                     <small>
-                      {KIND_LABEL[e.kind]} · {e.together ? 'Together' : owner?.display_name}
+                      {e.duty_type ? DUTY_LABEL[e.duty_type] : KIND_LABEL[e.kind]} · {e.together ? 'Together' : owner?.display_name}
                       {e.location ? ` · ${e.location}` : ''}
                     </small>
                   </span>
@@ -155,6 +172,7 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
           onSaved={() => { setEditing(null); onChange() }}
         />
       )}
+      {showRoster && <RosterImport onClose={() => setShowRoster(false)} onSaved={onChange} />}
       {showSettings && (
         <Settings me={me} partner={partner} onClose={() => setShowSettings(false)} onSaved={onProfileChange} />
       )}

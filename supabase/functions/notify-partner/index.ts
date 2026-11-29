@@ -86,6 +86,19 @@ async function handleWebhook(body: { type: string; record: EventRow; old_record?
   });
 }
 
+// One push after a roster import (apply_roster), instead of one per duty.
+async function handleRosterImport(body: { owner_id: string; couple_id: string; count: number; from: string }) {
+  const members = await coupleMembers(body.couple_id);
+  const partner = members.filter((id) => id !== body.owner_id);
+  const who = await nameOf(body.owner_id);
+  const month = new Date(body.from).toLocaleString("en-US", { month: "long", timeZone: Deno.env.get("APP_TIMEZONE") ?? "UTC" });
+  await pushTo(partner, {
+    title: `${who} imported the ${month} roster ✈`,
+    body: `${body.count} duties added to your calendar`,
+    url: `/?date=${body.from.slice(0, 10)}`,
+  });
+}
+
 async function handleReminders() {
   const now = new Date();
   const horizon = new Date(now.getTime() + 7 * 24 * 3600 * 1000).toISOString();
@@ -115,6 +128,7 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   try {
     if (body.mode === "reminders") await handleReminders();
+    else if (body.type === "ROSTER") await handleRosterImport(body);
     else {
       await handleWebhook(body);
       // A saved event may already be inside its reminder window: send it now.

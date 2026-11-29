@@ -1,4 +1,6 @@
-export type Kind = 'busy' | 'activity' | 'appointment'
+import type { DutyType } from './lib/roster'
+
+export type Kind = 'busy' | 'activity' | 'appointment' | 'work'
 
 export interface Profile {
   id: string
@@ -20,10 +22,15 @@ export interface CalEvent {
   location: string | null
   notes: string | null
   remind_minutes: number | null
+  duty_type: DutyType | null
+  duty_code: string | null
+  route: string | null
+  source: 'manual' | 'roster'
 }
 
 export const KIND_LABEL: Record<Kind, string> = {
   appointment: 'Appointment',
   activity: 'Activity',
   busy: 'Busy',
+  work: 'Work',
 }
