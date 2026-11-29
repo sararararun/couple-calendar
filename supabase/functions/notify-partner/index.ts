@@ -29,10 +29,11 @@ type EventRow = {
 
 async function pushTo(userIds: string[], payload: Record<string, unknown>) {
   if (userIds.length === 0) return;
-  const { data: subs } = await supabase
+  const { data: subs, error } = await supabase
     .from("push_subscriptions")
     .select("id, endpoint, p256dh, auth")
     .in("user_id", userIds);
+  if (error) throw error;
   await Promise.all((subs ?? []).map(async (s) => {
     try {
       await webpush.sendNotification(
@@ -65,7 +66,8 @@ async function nameOf(userId: string) {
 }
 
 async function coupleMembers(coupleId: string) {
-  const { data } = await supabase.from("profiles").select("id").eq("couple_id", coupleId);
+  const { data, error } = await supabase.from("profiles").select("id").eq("couple_id", coupleId);
+  if (error) throw error;
   return (data ?? []).map((p) => p.id as string);
 }
 
@@ -87,19 +89,21 @@ async function handleWebhook(body: { type: string; record: EventRow; old_record?
 async function handleReminders() {
   const now = new Date();
   const horizon = new Date(now.getTime() + 7 * 24 * 3600 * 1000).toISOString();
-  const { data: events } = await supabase
+  const { data: events, error } = await supabase
     .from("events")
     .select("id, couple_id, owner_id, title, kind, starts_at, all_day, remind_minutes, together")
     .eq("reminded", false)
     .not("remind_minutes", "is", null)
     .gte("starts_at", now.toISOString())
     .lte("starts_at", horizon);
+  if (error) throw error;
   for (const e of (events ?? []) as (EventRow & { together: boolean })[]) {
     const due = new Date(e.starts_at).getTime() - (e.remind_minutes ?? 0) * 60000;
     if (due > now.getTime()) continue;
     const targets = e.together ? await coupleMembers(e.couple_id) : [e.owner_id];
     await pushTo(targets, { title: `Reminder: ${e.title}`, body: when(e), url: `/?date=${e.starts_at.slice(0, 10)}` });
-    await supabase.from("events").update({ reminded: true }).eq("id", e.id);
+    const { error: upErr } = await supabase.from("events").update({ reminded: true }).eq("id", e.id);
+    if (upErr) throw upErr;
   }
 }
 
@@ -109,7 +113,12 @@ Deno.serve(async (req) => {
     return new Response("unauthorized", { status: 401 });
   }
   const body = await req.json().catch(() => ({}));
-  if (body.mode === "reminders") await handleReminders();
-  else await handleWebhook(body);
+  try {
+    if (body.mode === "reminders") await handleReminders();
+    else await handleWebhook(body);
+  } catch (err) {
+    console.error("notify-partner failed", err);
+    return new Response(`error: ${(err as { message?: string }).message ?? err}`, { status: 500 });
+  }
   return new Response("ok");
 });
