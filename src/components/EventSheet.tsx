@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { addHours, addMinutes, format, setHours, startOfDay } from 'date-fns'
 import { supabase } from '../lib/supabase'
 import type { CalEvent, Kind, Profile } from '../types'
-import { DUTY_ICON, airports } from '../lib/roster'
+import { DUTY_ICON, DUTY_LABEL, airports, type DutyType } from '../lib/roster'
 import { KIND_LABEL } from '../types'
 
 interface Props {
@@ -24,6 +24,9 @@ const REMINDERS = [
   { v: '60', label: '1 hour' },
   { v: '1440', label: '1 day' },
 ]
+
+// Icons she can pick for a duty typed by hand ('away' and 'rest' come only from roster imports).
+const DUTY_CHOICES: DutyType[] = ['flight', 'standby', 'training', 'leave', 'office']
 
 const DURATIONS = [
   { m: 30, label: '30m' },
@@ -51,6 +54,7 @@ export default function EventSheet({ me, partner, ownerName, day, start, event, 
   const [location, setLocation] = useState(event?.location ?? '')
   const [notes, setNotes] = useState(event?.notes ?? '')
   const [remind, setRemind] = useState(event?.remind_minutes != null ? String(event.remind_minutes) : event?.source === 'roster' ? '' : '60')
+  const [duty, setDuty] = useState<DutyType | null>(event?.duty_type ?? null)
   const [pickup, setPickup] = useState(event?.pickup ?? false)
   const [pickupMinutes, setPickupMinutes] = useState<30 | 60>(event?.pickup_minutes ?? 60)
   const isOwner = !event || event.owner_id === me.id
@@ -60,6 +64,14 @@ export default function EventSheet({ me, partner, ownerName, day, start, event, 
   const place = routeAps[routeAps.length - 1] ?? event?.location ?? ''
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+
+  function pickDuty(d: DutyType | null) {
+    setDuty(d)
+    if (d) {
+      setKind('busy')
+      setTogether(false)
+    }
+  }
 
   function pickKind(k: Kind) {
     setKind(k)
@@ -90,6 +102,7 @@ export default function EventSheet({ me, partner, ownerName, day, start, event, 
       location: location.trim() || null,
       notes: notes.trim() || null,
       remind_minutes: remind === '' ? null : Number(remind),
+      duty_type: duty,
       pickup: pickup && !allDay,
       pickup_minutes: pickupMinutes,
     }
@@ -127,7 +140,7 @@ export default function EventSheet({ me, partner, ownerName, day, start, event, 
           {canEdit ? <button className="link strong" disabled={busy || !title.trim()}>Save</button> : <span />}
         </div>
 
-        {event?.duty_type && (
+        {event?.source === 'roster' && event.duty_type && (
           <p className="muted small duty-origin">
             {DUTY_ICON[event.duty_type]} From {isOwner ? 'your roster' : `${ownerName ?? 'your partner'}'s roster`}{event.duty_code ? ` · ${event.duty_code}` : ''}
             {isOwner && !event.pickup && !event.together && ' · only you see this in Both until you turn on Grab me'}
@@ -143,6 +156,18 @@ export default function EventSheet({ me, partner, ownerName, day, start, event, 
 
         <fieldset disabled={!canEdit}>
           <input className="title-input" placeholder={kind === 'busy' ? 'e.g. Work shift' : 'e.g. Dinner at Nara'} value={title} onChange={(e) => setTitle(e.target.value)} autoFocus={!event} required />
+
+          <div className="stack">
+            <span className="muted small">Icon</span>
+            <div className="pills duty-pills" role="radiogroup" aria-label="Duty icon">
+              <button type="button" role="radio" aria-checked={duty === null} className={duty === null ? 'on' : ''} onClick={() => pickDuty(null)}>None</button>
+              {[...DUTY_CHOICES, ...(duty && !DUTY_CHOICES.includes(duty) ? [duty] : [])].map((d) => (
+                <button type="button" role="radio" aria-checked={duty === d} key={d} className={`duty-${d} ${duty === d ? 'on' : ''}`} onClick={() => pickDuty(d)}>
+                  <span aria-hidden>{DUTY_ICON[d]}</span> {DUTY_LABEL[d]}
+                </button>
+              ))}
+            </div>
+          </div>
 
           <div className="segmented">
             {(['activity', 'appointment', 'busy'] as Kind[]).map((k) => (

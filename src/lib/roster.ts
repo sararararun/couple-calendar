@@ -15,7 +15,7 @@ export interface RawDuty {
   end: RawDate
 }
 
-export type DutyType = 'flight' | 'standby' | 'training' | 'away' | 'leave' | 'rest'
+export type DutyType = 'flight' | 'standby' | 'training' | 'away' | 'leave' | 'rest' | 'office'
 
 export interface RosterEvent {
   key: string
@@ -39,6 +39,7 @@ export const DUTY_ICON: Record<DutyType, string> = {
   away: '🏨',
   leave: '🌴',
   rest: '🌴',
+  office: '💻',
 }
 
 export const DUTY_LABEL: Record<DutyType, string> = {
@@ -48,6 +49,7 @@ export const DUTY_LABEL: Record<DutyType, string> = {
   away: 'Away',
   leave: 'Leave',
   rest: 'Rest',
+  office: 'Work',
 }
 
 /** Leave and rest days are shown but count as free time together. */

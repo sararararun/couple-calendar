@@ -15,6 +15,7 @@
   --training: #7a62c9;
   --away: #2a9486;
   --leave: #3f9a62;
+  --office: #5b6b7f;
   color-scheme: light;
   font-family: ui-rounded, -apple-system, BlinkMacSystemFont, 'SF Pro Rounded', 'Segoe UI', system-ui, sans-serif;
 }
@@ -31,6 +32,7 @@
     --training: #ab98f0;
     --away: #5cc7b8;
     --leave: #72c792;
+    --office: #a9b6c6;
     color-scheme: dark;
   }
 }
@@ -149,6 +151,7 @@ option { background: var(--surface); color: var(--ink); }
 .duty-training { --duty: var(--training); }
 .duty-away { --duty: var(--away); }
 .duty-leave, .duty-rest { --duty: var(--leave); }
+.duty-office { --duty: var(--office); }
 .cell-duty { font-size: 12px; line-height: 1; color: var(--duty); filter: saturate(1.2); }
 .cell.sel .cell-duty { color: var(--duty); }
 .duty-icon-inline { color: var(--duty); }
@@ -215,3 +218,6 @@ option { background: var(--surface); color: var(--ink); }
 .fs-day small { color: var(--muted); font-size: 11px; }
 .fs-day b { font-size: 18px; }
 .fs-len { color: var(--accent); font-weight: 700; }
+
+.duty-pills button span { color: var(--duty); }
+.duty-pills button.on span { color: inherit; }

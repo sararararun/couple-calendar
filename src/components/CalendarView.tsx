@@ -19,7 +19,7 @@ interface Props {
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 // The one duty icon shown in a month cell, most important first.
-const DUTY_RANK: DutyType[] = ['flight', 'away', 'standby', 'training', 'leave', 'rest']
+const DUTY_RANK: DutyType[] = ['flight', 'away', 'standby', 'training', 'office', 'leave', 'rest']
 function mainDuty(evs: CalEvent[]) {
   return DUTY_RANK.find((t) => evs.some((e) => e.duty_type === t))
 }
@@ -47,8 +47,8 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
   const visible = useMemo(
     () =>
       events.filter((e) =>
-        // Imported roster duties stay out of Both unless shared (Together) or a pickup is asked.
-        whoFilter === 'all' ? !(e.source === 'roster' && !e.pickup && !e.together) : whoFilter === 'me' ? e.owner_id === me.id || e.together : e.owner_id !== me.id || e.together,
+        // Duties (imported or picked by hand) stay out of Both unless shared (Together) or a pickup is asked.
+        whoFilter === 'all' ? !(e.duty_type && !e.pickup && !e.together) : whoFilter === 'me' ? e.owner_id === me.id || e.together : e.owner_id !== me.id || e.together,
       ),
     [events, whoFilter, me.id],
   )
