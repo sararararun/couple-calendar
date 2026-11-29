@@ -189,7 +189,10 @@ export default function RosterImport({ onClose, onSaved }: Props) {
             </div>
             {error && <p className="error">{error}</p>}
             <div className="roster-footer">
-              <p className="muted small">Times are in Bangkok time. Importing again replaces these roster duties; your own events stay.</p>
+              <p className="muted small">
+                Times are in Bangkok time. Duties are added as Busy and stay out of the Both view; open one and turn on 🚗 Grab me
+                to ask for a pickup. Importing again replaces these duties and keeps your pickups.
+              </p>
               <button className="primary" onClick={save} disabled={step === 'saving' || chosen === 0}>
                 {step === 'saving' ? 'Adding…' : `Add ${chosen} duties to calendar`}
               </button>

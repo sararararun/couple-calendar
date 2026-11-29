@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
-import { addMonths, format, isSameDay, isSameMonth, isToday, parseISO } from 'date-fns'
+import { addMonths, format, isBefore, isSameDay, isSameMonth, isToday, parseISO, startOfDay } from 'date-fns'
 import type { CalEvent, Profile } from '../types'
 import { KIND_LABEL } from '../types'
-import { eventsOnDay, freeTogether, monthGrid } from '../lib/time'
+import { FREE_WINDOW_MINUTES, eventsOnDay, freeMinutes, freeTogether, monthGrid, upcomingFree } from '../lib/time'
 import EventSheet from './EventSheet'
 import Settings from './Settings'
 import RosterImport, { RouteChain } from './RosterImport'
@@ -47,7 +47,8 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
   const visible = useMemo(
     () =>
       events.filter((e) =>
-        whoFilter === 'all' ? true : whoFilter === 'me' ? e.owner_id === me.id || e.together : e.owner_id !== me.id || e.together,
+        // Imported roster duties stay out of Both unless shared (Together) or a pickup is asked.
+        whoFilter === 'all' ? !(e.source === 'roster' && !e.pickup && !e.together) : whoFilter === 'me' ? e.owner_id === me.id || e.together : e.owner_id !== me.id || e.together,
       ),
     [events, whoFilter, me.id],
   )
@@ -55,6 +56,19 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
   const days = monthGrid(month)
   const dayEvents = eventsOnDay(visible, selected)
   const free = freeTogether(events, selected)
+
+  // Both view = summary of shared free time.
+  const summary = whoFilter === 'all' && Boolean(partner)
+  const today = startOfDay(new Date())
+  const freeByDay = useMemo(
+    () => new Map(summary ? days.map((d) => [d.toDateString(), freeMinutes(events, d)] as const) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [summary, events, month],
+  )
+  const nextFree = useMemo(() => (summary ? upcomingFree(events, new Date()) : []), [summary, events])
+  const fullDaysLeft = days.filter(
+    (d) => isSameMonth(d, month) && !isBefore(d, today) && freeByDay.get(d.toDateString()) === FREE_WINDOW_MINUTES,
+  ).length
 
   function colorOf(e: CalEvent) {
     return people.get(e.owner_id)?.color ?? '#999'
@@ -83,7 +97,7 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
             {w !== 'all' && (
               <span className="dot" style={{ background: w === 'me' ? me.color : partner?.color ?? '#ccc' }} />
             )}
-            {w === 'all' ? 'Both' : w === 'me' ? me.display_name : partner?.display_name ?? 'Partner'}
+            {w === 'all' ? '♥ Both' : w === 'me' ? me.display_name : partner?.display_name ?? 'Partner'}
           </button>
         ))}
       </div>
@@ -94,13 +108,18 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
           const evs = eventsOnDay(visible, d)
           const duty = mainDuty(evs)
           const others = evs.filter((e) => !e.duty_type)
+          const mins = summary && !isBefore(d, today) ? freeByDay.get(d.toDateString()) ?? 0 : null
+          const full = mins === FREE_WINDOW_MINUTES
           return (
             <button
               key={d.toISOString()}
-              className={['cell', !isSameMonth(d, month) && 'out', isToday(d) && 'today', isSameDay(d, selected) && 'sel'].filter(Boolean).join(' ')}
+              className={['cell', !isSameMonth(d, month) && 'out', isToday(d) && 'today', isSameDay(d, selected) && 'sel', full && 'free-full'].filter(Boolean).join(' ')}
+              style={mins != null ? { ['--f' as string]: mins / FREE_WINDOW_MINUTES } : undefined}
               onClick={() => setSelected(d)}
+              aria-label={mins != null ? `${format(d, 'MMM d')}: ${full ? 'free all day together' : `${Math.floor(mins / 60)} hours free together`}` : undefined}
             >
               <span className="num">{d.getDate()}</span>
+              {mins != null && mins >= 60 && <span className="free-hours">{full ? '♥' : `${Math.floor(mins / 60)}h`}</span>}
               <span className="dots">
                 {duty && <span className={`cell-duty duty-${duty}`} title={DUTY_LABEL[duty]}>{DUTY_ICON[duty]}</span>}
                 {others.slice(0, duty ? 2 : 4).map((e) => (
@@ -111,6 +130,35 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
           )
         })}
       </section>
+
+      {summary && (
+        <section className="free-summary">
+          <div className="free-summary-head">
+            <b>Next free time together</b>
+            <span className="muted small">
+              {fullDaysLeft} free {fullDaysLeft === 1 ? 'day' : 'days'} left in {format(month, 'MMMM')}
+            </span>
+          </div>
+          {nextFree.length === 0 ? (
+            <p className="muted small">No shared gaps of 2 hours or more in the next 3 weeks.</p>
+          ) : (
+            <ul>
+              {nextFree.slice(0, 5).map((f) => (
+                <li key={f.start.toISOString()}>
+                  <button onClick={() => { setSelected(f.start); setMonth(f.start); openNew(f.start) }}>
+                    <span className="fs-day">
+                      <small>{isToday(f.start) ? 'Today' : format(f.start, 'EEE')}</small>
+                      <b>{format(f.start, 'd')}</b>
+                    </span>
+                    <span className="fs-time">{f.fullDay ? 'All day' : `${format(f.start, 'h:mm a')} – ${format(f.end, 'h:mm a')}`}</span>
+                    <span className="fs-len">{f.fullDay ? '♥' : `${Math.round(f.minutes / 30) / 2}h`}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <section className="agenda">
         <h2>{isToday(selected) ? 'Today' : format(selected, 'EEEE, MMM d')}</h2>
@@ -148,6 +196,7 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
                       {e.route ? <RouteChain route={e.route} /> : e.title}
                     </b>
                     <small>
+                      {e.pickup && <span className="pickup-tag">🚗 Pickup {format(parseISO(e.ends_at), 'HH:mm')}</span>}
                       {e.duty_type ? DUTY_LABEL[e.duty_type] : KIND_LABEL[e.kind]} · {e.together ? 'Together' : owner?.display_name}
                       {e.location ? ` · ${e.location}` : ''}
                     </small>
@@ -164,6 +213,8 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
       {editing && (
         <EventSheet
           me={me}
+          partner={partner}
+          ownerName={editing !== 'new' ? people.get(editing.owner_id)?.display_name : undefined}
           day={selected}
           start={newStart}
           event={editing === 'new' ? null : editing}

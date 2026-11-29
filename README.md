@@ -14,6 +14,7 @@ Stack: React + Vite (frontend, hosted on Vercel), Supabase (auth, Postgres, real
 - Live sync between both phones
 - Push notifications when your partner adds or changes an event
 - Reminders (at start, 15 min, 1 hour, 1 day before)
+- Both view summarises when you're both free; "Grab me" asks the partner for a pickup with a reminder 30 min or 1 hour before
 - Crew roster import: screenshot the crew app's Duties list, review, and add all duties with ✈ / ⏱ / 📘 / 🏨 / 🌴 icons (needs an Anthropic API key)
 
 ## Setup

@@ -10,10 +10,10 @@ Shared calendar PWA for two people (a couple): React 19 + Vite + TypeScript fron
 npm run dev      # Vite dev server; needs .env (copy .env.example)
 npm run build    # tsc -b && vite build (this is the type check)
 npm run lint     # eslint .
-npm test         # node --test on src/lib/*.test.ts (roster parsing); single file: node --test --experimental-strip-types src/lib/roster.test.ts
+npm test         # TZ=Asia/Bangkok node --test on src/lib/*.test.ts (roster parsing, free time); single file: TZ=Asia/Bangkok node --test --experimental-strip-types src/lib/time.test.ts
 ```
 
-Tests are excluded from the app build (`tsconfig.app.json`), so they must import with `.ts` extensions and use only Node built-ins.
+Tests are excluded from the app build (`tsconfig.app.json`) and run under plain Node, so `src/lib` files they reach must import each other with `.ts` extensions (type-only imports are fine without).
 
 Frontend env vars (all public, `VITE_*`): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_VAPID_PUBLIC_KEY`. Without the first two, `App.tsx` renders a setup notice instead of the app.
 
@@ -45,7 +45,11 @@ Frontend env vars (all public, `VITE_*`): `VITE_SUPABASE_URL`, `VITE_SUPABASE_AN
 1. `RosterImport.tsx` shrinks screenshots and calls edge function `parse-roster` (JWT required; uses `ANTHROPIC_API_KEY` secret, model `claude-haiku-5-5`, structured output). The function only **transcribes** each duty (code, route, printed local dates/times); it never interprets.
 2. `src/lib/roster.ts` does everything deterministic and is unit-tested against a real December roster: duty type from code/route (`classify`), year from printed weekday, airport-local time to UTC via the airport time-zone table, "+1" overnight ends, and synthetic `away` events covering layovers between legs. Unknown airports fall back to Bangkok time with a warning.
 3. Review screen, then RPC `apply_roster(p_from, p_to, p_events)` replaces the caller's `source='roster'` events in that range (manual events untouched) and sends **one** summary push (`type: 'ROSTER'` in `notify-partner`); `events_notify` skips per-row pushes for roster inserts.
-Roster events are `kind = 'work'` with `duty_type` (`flight|standby|training|away|leave|rest`); `leave`/`rest` count as free time in `freeTogether`. The importer owns the events, so the crew member imports from their own account.
+Roster events are `kind = 'busy'` with `duty_type` (`flight|standby|training|away|leave|rest`); `leave`/`rest` count as free time in `freeTogether`. The importer owns the events, so the crew member imports from their own account. Re-import keeps `pickup`/`together` choices for the same duty code on the same Bangkok day.
+
+**Both view = shared free-time summary** (`CalendarView.tsx`, `lib/time.ts` `freeMinutes`/`upcomingFree`): month cells show free hours together (8:00–22:00, ♥ = whole window), plus a "Next free time together" list of gaps of 2h or more. Roster duties are hidden from Both unless `pickup` or `together`, but always count as busy in free-time math.
+
+**Grab me / pickup** (`006_pickup.sql`): owner sets `pickup` + `pickup_minutes` (30|60) on an event. `notify-partner` pushes the partner on request/cancel/time change, and the minute cron pass `handlePickups` reminds the partner `pickup_minutes` before `ends_at` (place = last airport of `route`, else `location`), then sets `pickup_reminded`. Other edits to roster events send no push.
 
 **Security:** every SECURITY DEFINER function in `public` must revoke EXECUTE from `public, anon` (and from `authenticated` for trigger functions) and check `auth.uid()` (`005_security.sql`). Check with the security advisor: `GET /v1/projects/{ref}/advisors/security`.
 

@@ -26,6 +26,8 @@ export interface CalEvent {
   duty_code: string | null
   route: string | null
   source: 'manual' | 'roster'
+  pickup: boolean
+  pickup_minutes: 30 | 60
 }
 
 export const KIND_LABEL: Record<Kind, string> = {

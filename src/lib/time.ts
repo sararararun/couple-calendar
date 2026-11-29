@@ -1,6 +1,6 @@
 import { addDays, endOfDay, max, min, startOfDay } from 'date-fns'
 import type { CalEvent } from '../types'
-import { FREE_DUTIES } from './roster'
+import { FREE_DUTIES } from './roster.ts'
 
 export function eventsOnDay(events: CalEvent[], day: Date) {
   const s = startOfDay(day).getTime()
@@ -39,3 +39,27 @@ export function monthGrid(month: Date) {
   return Array.from({ length: 42 }, (_, i) => addDays(start, i))
 }
 
+
+/** Length of the 8:00–22:00 window that "free together" looks at, in minutes. */
+export const FREE_WINDOW_MINUTES = 14 * 60
+
+/** Minutes both people are free on `day` (between 8:00 and 22:00, any gap length). */
+export function freeMinutes(events: CalEvent[], day: Date) {
+  return freeTogether(events, day, 8, 22, 1).reduce((sum, f) => sum + (f.end.getTime() - f.start.getTime()) / 60e3, 0)
+}
+
+/** Upcoming shared free windows of at least `minMinutes`, starting now, over the next `days` days. */
+export function upcomingFree(events: CalEvent[], now: Date, days = 21, minMinutes = 120) {
+  const out: { start: Date; end: Date; minutes: number; fullDay: boolean }[] = []
+  for (let i = 0; i < days; i++) {
+    const day = addDays(startOfDay(now), i)
+    const slots = freeTogether(events, day, 8, 22, 1)
+    const total = slots.reduce((s, f) => s + (f.end.getTime() - f.start.getTime()) / 60e3, 0)
+    for (const f of slots) {
+      const start = f.start < now ? new Date(Math.ceil(now.getTime() / 1800e3) * 1800e3) : f.start
+      const minutes = (f.end.getTime() - start.getTime()) / 60e3
+      if (minutes >= minMinutes) out.push({ start, end: f.end, minutes, fullDay: i > 0 && total === FREE_WINDOW_MINUTES })
+    }
+  }
+  return out
+}

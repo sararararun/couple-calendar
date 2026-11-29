@@ -2,10 +2,13 @@ import { useState } from 'react'
 import { addHours, addMinutes, format, setHours, startOfDay } from 'date-fns'
 import { supabase } from '../lib/supabase'
 import type { CalEvent, Kind, Profile } from '../types'
+import { DUTY_ICON, airports } from '../lib/roster'
 import { KIND_LABEL } from '../types'
 
 interface Props {
   me: Profile
+  partner: Profile | null
+  ownerName?: string
   day: Date
   start: Date | null
   event: CalEvent | null
@@ -33,7 +36,7 @@ const ymd = (d: Date) => format(d, 'yyyy-MM-dd')
 const hm = (d: Date) => format(d, 'HH:mm')
 const at = (date: string, time: string) => new Date(`${date}T${time}`)
 
-export default function EventSheet({ me, day, start, event, canEdit, onClose, onSaved }: Props) {
+export default function EventSheet({ me, partner, ownerName, day, start, event, canEdit, onClose, onSaved }: Props) {
   const defaultStart = start ?? setHours(startOfDay(day), 18)
   const [title, setTitle] = useState(event?.title ?? '')
   const [kind, setKind] = useState<Kind>(event?.kind ?? 'activity')
@@ -47,7 +50,14 @@ export default function EventSheet({ me, day, start, event, canEdit, onClose, on
   const [endTime, setEndTime] = useState(hm(initEnd))
   const [location, setLocation] = useState(event?.location ?? '')
   const [notes, setNotes] = useState(event?.notes ?? '')
-  const [remind, setRemind] = useState(event?.remind_minutes != null ? String(event.remind_minutes) : '60')
+  const [remind, setRemind] = useState(event?.remind_minutes != null ? String(event.remind_minutes) : event?.source === 'roster' ? '' : '60')
+  const [pickup, setPickup] = useState(event?.pickup ?? false)
+  const [pickupMinutes, setPickupMinutes] = useState<30 | 60>(event?.pickup_minutes ?? 60)
+  const isOwner = !event || event.owner_id === me.id
+  const partnerName = partner?.display_name ?? 'your partner'
+  const endsAt = event ? new Date(event.ends_at) : null
+  const routeAps = event?.route ? airports(event.route) : []
+  const place = routeAps[routeAps.length - 1] ?? event?.location ?? ''
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -80,6 +90,8 @@ export default function EventSheet({ me, day, start, event, canEdit, onClose, on
       location: location.trim() || null,
       notes: notes.trim() || null,
       remind_minutes: remind === '' ? null : Number(remind),
+      pickup: pickup && !allDay,
+      pickup_minutes: pickupMinutes,
     }
     const { error } = event
       ? await supabase.from('events').update(row).eq('id', event.id)
@@ -115,6 +127,20 @@ export default function EventSheet({ me, day, start, event, canEdit, onClose, on
           {canEdit ? <button className="link strong" disabled={busy || !title.trim()}>Save</button> : <span />}
         </div>
 
+        {event?.duty_type && (
+          <p className="muted small duty-origin">
+            {DUTY_ICON[event.duty_type]} From {isOwner ? 'your roster' : `${ownerName ?? 'your partner'}'s roster`}{event.duty_code ? ` · ${event.duty_code}` : ''}
+            {isOwner && !event.pickup && !event.together && ' · only you see this in Both until you turn on Grab me'}
+          </p>
+        )}
+        {!isOwner && event?.pickup && endsAt && (
+          <div className="pickup-card">
+            <b>🚗 {ownerName ?? 'Your partner'} asked you for a pickup</b>
+            <span>Done {format(endsAt, 'EEE d MMM, HH:mm')}{place ? ` at ${place}` : ''}</span>
+            <span className="muted small">You'll get a reminder {event.pickup_minutes === 30 ? '30 minutes' : '1 hour'} before.</span>
+          </div>
+        )}
+
         <fieldset disabled={!canEdit}>
           <input className="title-input" placeholder={kind === 'busy' ? 'e.g. Work shift' : 'e.g. Dinner at Nara'} value={title} onChange={(e) => setTitle(e.target.value)} autoFocus={!event} required />
 
@@ -124,6 +150,27 @@ export default function EventSheet({ me, day, start, event, canEdit, onClose, on
             ))}
           </div>
 
+          {isOwner && !allDay && (
+            <div className={`grab ${pickup ? 'on' : ''}`}>
+              <label className="row">
+                <span>
+                  🚗 Grab me
+                  <small className="muted">Ask {partnerName} to pick you up when this ends</small>
+                </span>
+                <input type="checkbox" checked={pickup} onChange={(e) => setPickup(e.target.checked)} />
+              </label>
+              {pickup && (
+                <div className="pills grab-pills">
+                  <span className="muted small">Remind {partnerName}</span>
+                  {([30, 60] as const).map((m) => (
+                    <button type="button" key={m} className={pickupMinutes === m ? 'on' : ''} onClick={() => setPickupMinutes(m)}>
+                      {m === 30 ? '30 min' : '1 hour'} before
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           <label className="row">
             <span>♥ Together</span>
             <input type="checkbox" checked={together} onChange={(e) => setTogether(e.target.checked)} />

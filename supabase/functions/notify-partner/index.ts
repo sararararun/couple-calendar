@@ -23,9 +23,31 @@ type EventRow = {
   title: string;
   kind: string;
   starts_at: string;
+  ends_at: string;
   all_day: boolean;
   remind_minutes: number | null;
+  source?: string;
+  route?: string | null;
+  location?: string | null;
+  pickup?: boolean;
+  pickup_minutes?: number;
 };
+
+const TZ = () => Deno.env.get("APP_TIMEZONE") ?? "UTC";
+
+function clock(iso: string) {
+  return new Date(iso).toLocaleString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: TZ() });
+}
+
+function dayLabel(iso: string) {
+  return new Date(iso).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: TZ() });
+}
+
+/** Where the pickup is: last airport of a route, else the event location. */
+function pickupPlace(e: EventRow) {
+  const last = e.route?.split("-").filter((a) => a.length === 3).at(-1);
+  return last ?? e.location ?? "";
+}
 
 async function pushTo(userIds: string[], payload: Record<string, unknown>) {
   if (userIds.length === 0) return;
@@ -77,6 +99,26 @@ async function handleWebhook(body: { type: string; record: EventRow; old_record?
   const members = await coupleMembers(e.couple_id);
   const partner = members.filter((id) => id !== e.owner_id);
   const who = await nameOf(e.owner_id);
+  const old = body.old_record;
+  const place = pickupPlace(e);
+  const at = `${clock(e.ends_at)}${place ? ` at ${place}` : ""}, ${dayLabel(e.ends_at)}`;
+
+  // Grab me requests, changes and cancellations.
+  if (e.pickup && !old?.pickup) {
+    await pushTo(partner, { title: `🚗 ${who} asked you for a pickup`, body: `${e.title} · done ${at}`, url: `/?date=${e.ends_at.slice(0, 10)}` });
+    return;
+  }
+  if (!e.pickup && old?.pickup) {
+    await pushTo(partner, { title: `${who} cancelled the pickup`, body: `${e.title} · ${dayLabel(e.ends_at)}`, url: `/?date=${e.ends_at.slice(0, 10)}` });
+    return;
+  }
+  if (e.pickup && old && old.ends_at !== e.ends_at) {
+    await pushTo(partner, { title: `🚗 Pickup time changed`, body: `${who}: ${e.title} · now done ${at}`, url: `/?date=${e.ends_at.slice(0, 10)}` });
+    return;
+  }
+  // Roster duties are private to the owner unless shared; don't announce their edits.
+  if (e.source === "roster") return;
+
   const verb = body.type === "INSERT" ? "added" : "updated";
   const label = e.kind === "activity" ? "an activity" : e.kind === "busy" ? "busy time" : "an appointment";
   await pushTo(partner, {
@@ -97,6 +139,33 @@ async function handleRosterImport(body: { owner_id: string; couple_id: string; c
     body: `${body.count} duties added to your calendar`,
     url: `/?date=${body.from.slice(0, 10)}`,
   });
+}
+
+// Remind the partner shortly before a "Grab me" event ends.
+async function handlePickups() {
+  const now = new Date();
+  const { data: events, error } = await supabase
+    .from("events")
+    .select("id, couple_id, owner_id, title, kind, starts_at, ends_at, all_day, remind_minutes, route, location, pickup_minutes")
+    .eq("pickup", true)
+    .eq("pickup_reminded", false)
+    .gte("ends_at", now.toISOString())
+    .lte("ends_at", new Date(now.getTime() + 2 * 3600e3).toISOString());
+  if (error) throw error;
+  for (const e of (events ?? []) as EventRow[]) {
+    const due = new Date(e.ends_at).getTime() - (e.pickup_minutes ?? 60) * 60000;
+    if (due > now.getTime()) continue;
+    const members = await coupleMembers(e.couple_id);
+    const who = await nameOf(e.owner_id);
+    const place = pickupPlace(e);
+    await pushTo(members.filter((id) => id !== e.owner_id), {
+      title: `🚗 Time to pick up ${who}`,
+      body: `Done ${clock(e.ends_at)}${place ? ` at ${place}` : ""} · ${e.title}`,
+      url: `/?date=${e.ends_at.slice(0, 10)}`,
+    });
+    const { error: upErr } = await supabase.from("events").update({ pickup_reminded: true }).eq("id", e.id);
+    if (upErr) throw upErr;
+  }
 }
 
 async function handleReminders() {
@@ -127,12 +196,16 @@ Deno.serve(async (req) => {
   }
   const body = await req.json().catch(() => ({}));
   try {
-    if (body.mode === "reminders") await handleReminders();
+    if (body.mode === "reminders") {
+      await handleReminders();
+      await handlePickups();
+    }
     else if (body.type === "ROSTER") await handleRosterImport(body);
     else {
       await handleWebhook(body);
       // A saved event may already be inside its reminder window: send it now.
       await handleReminders();
+      await handlePickups();
     }
   } catch (err) {
     console.error("notify-partner failed", err);
