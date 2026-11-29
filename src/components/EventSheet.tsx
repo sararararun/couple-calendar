@@ -29,10 +29,10 @@ const REMINDERS = [
 const DUTY_CHOICES: DutyType[] = ['flight', 'standby', 'training', 'leave', 'office']
 
 const DURATIONS = [
-  { m: 30, label: '30m' },
   { m: 60, label: '1h' },
   { m: 120, label: '2h' },
-  { m: 180, label: '3h' },
+  { m: 360, label: '6h' },
+  { m: 480, label: '8h' },
 ]
 
 const ymd = (d: Date) => format(d, 'yyyy-MM-dd')
@@ -53,7 +53,7 @@ export default function EventSheet({ me, partner, ownerName, day, start, event, 
   const [endTime, setEndTime] = useState(hm(initEnd))
   const [location, setLocation] = useState(event?.location ?? '')
   const [notes, setNotes] = useState(event?.notes ?? '')
-  const [remind, setRemind] = useState(event?.remind_minutes != null ? String(event.remind_minutes) : event?.source === 'roster' ? '' : '60')
+  const [remind, setRemind] = useState(event?.remind_minutes != null ? String(event.remind_minutes) : '')
   const [duty, setDuty] = useState<DutyType | null>(event?.duty_type ?? null)
   const [pickup, setPickup] = useState(event?.pickup ?? false)
   const [pickupMinutes, setPickupMinutes] = useState<30 | 60>(event?.pickup_minutes ?? 60)
