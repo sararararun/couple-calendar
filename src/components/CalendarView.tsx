@@ -108,7 +108,7 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
           const evs = eventsOnDay(visible, d)
           const duty = mainDuty(evs)
           const others = evs.filter((e) => !e.duty_type)
-          const mins = summary && !isBefore(d, today) ? freeByDay.get(d.toDateString()) ?? 0 : null
+          const mins = summary && isSameMonth(d, month) && !isBefore(d, today) ? freeByDay.get(d.toDateString()) ?? 0 : null
           const full = mins === FREE_WINDOW_MINUTES
           return (
             <button

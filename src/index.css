@@ -79,9 +79,10 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); }
 .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; background: var(--surface); border-radius: var(--radius); padding: 8px; }
 .wd { text-align: center; font-size: 11px; color: var(--muted); padding: 4px 0; font-weight: 600; }
 .cell { background: none; min-width: 0; min-height: 54px; padding: 4px 0; border-radius: 10px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 500; }
-.cell.out { color: var(--muted); opacity: .45; }
+.cell.out { color: var(--muted); opacity: .3; }
 .cell .num { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; font-size: 15px; }
-.cell.today .num { color: var(--accent); font-weight: 800; }
+.cell.today .num { color: var(--accent); font-weight: 800; box-shadow: inset 0 0 0 2px var(--accent); }
+.cell.today.sel .num { color: var(--accent-ink); box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
 .cell.sel .num { background: var(--accent); color: var(--accent-ink); }
 .dots { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; max-width: 36px; }
 .dots .dot { width: 6px; height: 6px; }
