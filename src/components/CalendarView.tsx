@@ -51,8 +51,8 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
   const visible = useMemo(
     () =>
       events.filter((e) =>
-        // Crew duties (imported or picked by hand) stay out of Both unless shared or a pickup is asked; 💻 Work shows.
-        whoFilter === 'all' ? !(e.duty_type && e.duty_type !== 'office' && !e.pickup && !e.together) : whoFilter === 'me' ? e.owner_id === me.id || e.together : e.owner_id !== me.id || e.together,
+        // Duties (crew or 💻 Work, imported or picked by hand) stay out of Both unless shared or a pickup is asked.
+        whoFilter === 'all' ? !(e.duty_type && !e.pickup && !e.together) : whoFilter === 'me' ? e.owner_id === me.id || e.together : e.owner_id !== me.id || e.together,
       ),
     [events, whoFilter, me.id],
   )
@@ -90,7 +90,9 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
       .single()
     if (error) return setQuickError(error.message)
     onChange()
-    setUndo({ id: data.id, label: `${p.duty_type ? DUTY_ICON[p.duty_type] + ' ' : ''}${p.title}` })
+    // Duty events are hidden in Both, so say where it went.
+    const where = p.duty_type && whoFilter === 'all' ? ` · under ${me.display_name}` : ''
+    setUndo({ id: data.id, label: `${p.duty_type ? DUTY_ICON[p.duty_type] + ' ' : ''}${p.title}${where}` })
     window.setTimeout(() => setUndo((u) => (u?.id === data.id ? null : u)), 6000)
   }
 

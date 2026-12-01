@@ -187,6 +187,9 @@ export default function EventSheet({ me, partner, ownerName, day, start, event, 
                 </button>
               ))}
             </div>
+            {duty && !together && !pickup && (
+              <span className="muted small">Shows under your name, not in ♥ Both, unless you tick ♥ Together.</span>
+            )}
           </div>
 
           <div className="segmented">
