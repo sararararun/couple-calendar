@@ -53,6 +53,8 @@ Roster events are `kind = 'busy'` with `duty_type` (`flight|standby|training|awa
 
 **Quick-add presets** (`008_presets.sql`, `lib/presets.ts`): `profiles.presets` jsonb array (max 12) of `{id,title,duty_type,kind,start,end}`. Saved from the event form ("Save as quick add"), shown as chips under the selected day, removed in Settings. A tap inserts the event at once with a 6 s Undo. Events with a `duty_type` that aren't `together` send no partner push.
 
+**Month summary** (📊 in the top bar, `SummarySheet.tsx`, `lib/summary.ts`): per person and month, totals **duty time** (report→release, not block time) of `flight|standby|training|office` events, plus flights, sectors (from `route`; `+` when a route was cut off), layovers, leave/rest days, weekly bars and a flight list. A duty counts in the month it starts. Opens on the filtered person; in Both, on whoever worked more that month. Shared test fixture: `src/lib/roster.fixture.ts`.
+
 **Security:** every SECURITY DEFINER function in `public` must revoke EXECUTE from `public, anon` (and from `authenticated` for trigger functions) and check `auth.uid()` (`005_security.sql`). Check with the security advisor: `GET /v1/projects/{ref}/advisors/security`.
 
 ## Debugging notifications
