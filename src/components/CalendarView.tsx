@@ -6,8 +6,6 @@ import { FREE_WINDOW_MINUTES, eventsOnDay, freeMinutes, freeTogether, monthGrid,
 import EventSheet from './EventSheet'
 import Settings from './Settings'
 import RosterImport, { RouteChain } from './RosterImport'
-import SummarySheet from './SummarySheet'
-import { monthSummary } from '../lib/summary'
 import { DUTY_ICON, DUTY_LABEL, type DutyType } from '../lib/roster'
 import { presetTimes, type Preset } from '../lib/presets'
 import { supabase } from '../lib/supabase'
@@ -40,7 +38,6 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
   const [newStart, setNewStart] = useState<Date | null>(null)
   const [showSettings, setShowSettings] = useState(false)
   const [showRoster, setShowRoster] = useState(false)
-  const [showSummary, setShowSummary] = useState(false)
   const [undo, setUndo] = useState<{ id: string; label: string } | null>(null)
   const [quickError, setQuickError] = useState('')
   const [whoFilter, setWhoFilter] = useState<'all' | 'me' | 'partner'>('all')
@@ -117,8 +114,7 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
           {format(month, 'MMMM yyyy')}
         </button>
         <button className="icon" aria-label="Next month" onClick={() => setMonth(addMonths(month, 1))}>›</button>
-        <button className="icon roster-btn" aria-label="Month summary" onClick={() => setShowSummary(true)}>📊</button>
-        <button className="icon" aria-label="Import roster" onClick={() => setShowRoster(true)}>✈</button>
+        <button className="icon roster-btn" aria-label="Import roster" onClick={() => setShowRoster(true)}>✈</button>
         <button className="icon" aria-label="Settings" onClick={() => setShowSettings(true)}>⚙</button>
       </header>
 
@@ -272,22 +268,6 @@ export default function CalendarView({ me, partner, events, onChange, onProfileC
           onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); onChange() }}
           onPresetSaved={onProfileChange}
-        />
-      )}
-      {showSummary && (
-        <SummarySheet
-          me={me}
-          partner={partner}
-          events={events}
-          month={month}
-          personId={
-            whoFilter === 'me' ? me.id
-              : whoFilter === 'partner' && partner ? partner.id
-              // Both: whoever worked more this month (usually the one with a roster).
-              : partner && monthSummary(events, partner.id, month).workMinutes >= monthSummary(events, me.id, month).workMinutes ? partner.id
-              : me.id
-          }
-          onClose={() => setShowSummary(false)}
         />
       )}
       {showRoster && <RosterImport onClose={() => setShowRoster(false)} onSaved={onChange} />}
